@@ -1,0 +1,211 @@
+@startuml dental_clinic_erd
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam entity {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  ArrowColor #475569
+}
+
+entity "specializations" as spec {
+  * specialization_id : SERIAL <<PK>>
+  --
+  * name : VARCHAR(120) <<UQ>>
+  description : TEXT
+}
+
+entity "doctors" as doc {
+  * doctor_id : BIGSERIAL <<PK>>
+  --
+  * last_name : VARCHAR(100)
+  * first_name : VARCHAR(100)
+  middle_name : VARCHAR(100)
+  * phone : VARCHAR(25) <<UQ>>
+  email : VARCHAR(150) <<UQ>>
+  * license_number : VARCHAR(60) <<UQ>>
+  * hired_at : DATE
+  * is_active : BOOLEAN
+}
+
+entity "doctor_specializations" as doc_spec {
+  * doctor_id : BIGINT <<PK, FK>>
+  * specialization_id : INT <<PK, FK>>
+  --
+  * is_primary : BOOLEAN
+}
+
+entity "patients" as pat {
+  * patient_id : BIGSERIAL <<PK>>
+  --
+  * last_name : VARCHAR(100)
+  * first_name : VARCHAR(100)
+  middle_name : VARCHAR(100)
+  * birth_date : DATE
+  * phone : VARCHAR(25) <<UQ>>
+  email : VARCHAR(150)
+  passport_data : VARCHAR(100)
+  snils : VARCHAR(20)
+  address : TEXT
+  * consent_152fz : BOOLEAN
+  --
+  ' После миграции Задания 4 (152-ФЗ):
+  ' *_enc (BYTEA), *_hash (BYTEA), *_masked
+}
+
+entity "service_categories" as cat {
+  * category_id : SERIAL <<PK>>
+  --
+  * name : VARCHAR(120) <<UQ>>
+  description : TEXT
+}
+
+entity "services" as srv {
+  * service_id : BIGSERIAL <<PK>>
+  --
+  * category_id : INT <<FK>>
+  * code : VARCHAR(30) <<UQ>>
+  * name : VARCHAR(200)
+  * price : NUMERIC(12,2)
+  * duration_minutes : INT
+  * requires_tooth : BOOLEAN
+  * is_active : BOOLEAN
+}
+
+entity "teeth" as teeth {
+  * tooth_code : SMALLINT <<PK>>
+  --
+  * dentition : VARCHAR(12)
+  * quadrant : SMALLINT
+  * tooth_name : VARCHAR(100)
+}
+
+entity "appointments" as appt {
+  * appointment_id : BIGSERIAL <<PK>>
+  --
+  * patient_id : BIGINT <<FK>>
+  * doctor_id : BIGINT <<FK>>
+  * scheduled_at : TIMESTAMPTZ
+  * duration_minutes : INT
+  * status : VARCHAR(20)
+  next_visit_date : DATE
+  notes_admin : TEXT
+}
+
+entity "medical_records" as mr {
+  * record_id : BIGSERIAL <<PK>>
+  --
+  * appointment_id : BIGINT <<FK, UQ>>
+  * patient_id : BIGINT <<FK>>
+  * doctor_id : BIGINT <<FK>>
+  complaints : TEXT
+  anamnesis : TEXT
+  diagnosis_code : VARCHAR(20)
+  * diagnosis_text : TEXT
+  treatment_plan : TEXT
+  recommendations : TEXT
+  * updated_by : VARCHAR(120)
+  * updated_at : TIMESTAMPTZ
+}
+
+entity "medical_record_audit" as audit {
+  * audit_id : BIGSERIAL <<PK>>
+  --
+  * record_id : BIGINT
+  * operation : VARCHAR(10)
+  * changed_by : VARCHAR(120)
+  * db_user : VARCHAR(120)
+  * changed_at : TIMESTAMPTZ
+  old_diagnosis : TEXT
+  new_diagnosis : TEXT
+  old_data : JSONB
+  new_data : JSONB
+}
+
+entity "appointment_services" as asrv {
+  * appointment_service_id : BIGSERIAL <<PK>>
+  --
+  * appointment_id : BIGINT <<FK>>
+  * service_id : BIGINT <<FK>>
+  tooth_code : SMALLINT <<FK>>
+  * quantity : INT
+  * price_at_visit : NUMERIC(12,2)
+  * discount_amount : NUMERIC(12,2)
+  * line_total : NUMERIC(12,2)
+  tooth_surface : VARCHAR(40)
+}
+
+entity "suppliers" as sup {
+  * supplier_id : BIGSERIAL <<PK>>
+  --
+  * name : VARCHAR(200) <<UQ>>
+  inn : VARCHAR(12) <<UQ>>
+  contact_name : VARCHAR(150)
+  * phone : VARCHAR(25)
+  email : VARCHAR(150)
+}
+
+entity "materials" as mat {
+  * material_id : BIGSERIAL <<PK>>
+  --
+  * sku : VARCHAR(50) <<UQ>>
+  * name : VARCHAR(200)
+  * unit : VARCHAR(20)
+  * min_stock : NUMERIC(12,3)
+}
+
+entity "warehouse_batches" as wb {
+  * batch_id : BIGSERIAL <<PK>>
+  --
+  * material_id : BIGINT <<FK>>
+  * supplier_id : BIGINT <<FK>>
+  * batch_number : VARCHAR(80)
+  * received_at : DATE
+  expiration_date : DATE
+  * purchase_price : NUMERIC(12,2)
+  * qty_received : NUMERIC(12,3)
+  * qty_remaining : NUMERIC(12,3)
+}
+
+entity "service_materials" as smat {
+  * appointment_service_id : BIGINT <<PK, FK>>
+  * batch_id : BIGINT <<PK, FK>>
+  --
+  * qty_used : NUMERIC(12,3)
+}
+
+entity "payments" as pay {
+  * payment_id : BIGSERIAL <<PK>>
+  --
+  * appointment_id : BIGINT <<FK>>
+  * amount : NUMERIC(12,2)
+  * method : VARCHAR(20)
+  * status : VARCHAR(20)
+  * paid_at : TIMESTAMPTZ
+  receipt_number : VARCHAR(80) <<UQ>>
+}
+
+doc ||--o{ doc_spec
+spec ||--o{ doc_spec
+
+pat ||--o{ appt
+doc ||--o{ appt
+
+appt ||--|| mr
+pat ||--o{ mr
+doc ||--o{ mr
+mr ..> audit : "trg_audit_medical_records"
+
+cat ||--o{ srv
+appt ||--o{ asrv
+srv ||--o{ asrv
+teeth |o--o{ asrv
+
+sup ||--o{ wb
+mat ||--o{ wb
+asrv ||--o{ smat
+wb ||--o{ smat
+
+appt ||--o{ pay
+
+@enduml
